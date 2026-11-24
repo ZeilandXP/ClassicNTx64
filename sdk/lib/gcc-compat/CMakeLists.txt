@@ -10,6 +10,11 @@ list(APPEND SOURCE
 if(DLL_EXPORT_VERSION LESS 0x600)
     list(APPEND SOURCE
         rand_s.c)
+    # NTKRNL64: libgcc from MinGW-w64 >= 13 (win32 threads) imports Vista condvars
+    if(NOT MSVC)
+        list(APPEND SOURCE
+            condvar_xp.c)
+    endif()
 endif()
 
 add_library(stdc++compat ${SOURCE})
