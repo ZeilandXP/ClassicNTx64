@@ -88,6 +88,7 @@ list(APPEND SOURCE
     NtSetDefaultLocale.c
     NtSetInformationFile.c
     NtSetInformationProcess.c
+    NtSetLdtEntries.c
     NtSetInformationThread.c
     NtSetInformationToken.c
     NtSetValueKey.c

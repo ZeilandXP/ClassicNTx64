@@ -234,6 +234,13 @@ KiSwapContextResume(
         /* Switch address space and flush TLB */
         __writecr3(NewProcess->DirectoryTableBase[0]);
 
+        /* NTKRNL64: switch the LDT if either process uses one */
+        if ((((PEPROCESS)OldProcess)->LdtInformation != NULL) ||
+            (((PEPROCESS)NewProcess)->LdtInformation != NULL))
+        {
+            KiLoadProcessLdt(NewProcess);
+        }
+
         /* Set new TSS fields */
         //Pcr->TssBase->IoMapBase = NewProcess->IopmOffset;
     }

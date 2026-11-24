@@ -396,7 +396,7 @@ PspSetQuotaLimits(
     _In_ ULONG QuotaLimitsLength,
     _In_ KPROCESSOR_MODE PreviousMode);
 
-#if defined(_X86_)
+#if defined(_X86_) || defined(_M_AMD64)
 //
 // VDM and LDT Support
 //
@@ -411,6 +411,42 @@ NTAPI
 PspDeleteVdmObjects(
     IN PEPROCESS Process
 );
+#endif
+
+#if defined(_M_AMD64)
+//
+// NTKRNL64: amd64 LDT information classes (ps/amd64/psldt.c)
+//
+#define TAG_LDT 'tdLP'
+
+NTSTATUS
+NTAPI
+PspSetLdtInformation(
+    _In_ PEPROCESS Process,
+    _In_reads_bytes_(InformationLength) PPROCESS_LDT_INFORMATION LdtInfo,
+    _In_ ULONG InformationLength
+);
+
+NTSTATUS
+NTAPI
+PspSetLdtSize(
+    _In_ PEPROCESS Process,
+    _In_ PPROCESS_LDT_SIZE LdtSize
+);
+
+NTSTATUS
+NTAPI
+PspQueryLdtInformation(
+    _In_ PEPROCESS Process,
+    _In_ ULONG Start,
+    _In_ ULONG Length,
+    _Outptr_result_maybenull_ PVOID *Snapshot,
+    _Out_ PULONG Copied,
+    _Out_ PULONG LdtSize
+);
+#endif
+
+#if defined(_X86_)
 
 NTSTATUS
 NTAPI

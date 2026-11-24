@@ -74,6 +74,7 @@ extern void func_NtSaveKey(void);
 extern void func_NtSetDefaultLocale(void);
 extern void func_NtSetInformationFile(void);
 extern void func_NtSetInformationProcess(void);
+extern void func_NtSetLdtEntries(void);
 extern void func_NtSetInformationThread(void);
 extern void func_NtSetInformationToken(void);
 extern void func_NtSetValueKey(void);
@@ -215,6 +216,7 @@ const struct test winetest_testlist[] =
     { "NtSetDefaultLocale",             func_NtSetDefaultLocale },
     { "NtSetInformationFile",           func_NtSetInformationFile },
     { "NtSetInformationProcess",        func_NtSetInformationProcess },
+    { "NtSetLdtEntries",                func_NtSetLdtEntries },
     { "NtSetInformationThread",         func_NtSetInformationThread },
     { "NtSetInformationToken",          func_NtSetInformationToken },
     { "NtSetValueKey",                  func_NtSetValueKey},

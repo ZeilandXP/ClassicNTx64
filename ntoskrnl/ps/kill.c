@@ -316,7 +316,7 @@ PspDeleteProcess(IN PVOID ObjectBody)
         Process->SectionObject = NULL;
     }
 
-#if defined(_X86_)
+#if defined(_X86_) || defined(_M_AMD64)
     /* Clean Ldt and Vdm objects */
     PspDeleteLdt(Process);
     PspDeleteVdmObjects(Process);

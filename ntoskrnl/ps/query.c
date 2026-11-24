@@ -1371,10 +1371,74 @@ NtQueryInformationProcess(
             break;
         }
 
+#if defined(_M_AMD64)
+        /* NTKRNL64: LDT support for 16-bit and DPMI code on amd64 */
+        case ProcessLdtInformation:
+        {
+            PPROCESS_LDT_INFORMATION LdtInfo = (PPROCESS_LDT_INFORMATION)ProcessInformation;
+            ULONG Start, Requested, Copied, LdtSize;
+            PVOID Snapshot;
+
+            if (ProcessInformationLength < FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries))
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            /* Capture the requested range */
+            _SEH2_TRY
+            {
+                Start = LdtInfo->Start;
+                Requested = LdtInfo->Length;
+            }
+            _SEH2_EXCEPT(EXCEPTION_EXECUTE_HANDLER)
+            {
+                Status = _SEH2_GetExceptionCode();
+                _SEH2_YIELD(break);
+            }
+            _SEH2_END;
+
+            if (ProcessInformationLength - FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries) < Requested)
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            Status = ObReferenceObjectByHandle(ProcessHandle,
+                                               PROCESS_QUERY_INFORMATION,
+                                               PsProcessType,
+                                               PreviousMode,
+                                               (PVOID*)&Process,
+                                               NULL);
+            if (!NT_SUCCESS(Status)) break;
+
+            Status = PspQueryLdtInformation(Process, Start, Requested,
+                                            &Snapshot, &Copied, &LdtSize);
+            ObDereferenceObject(Process);
+            if (!NT_SUCCESS(Status)) break;
+
+            /* Return the descriptors and the total LDT size */
+            _SEH2_TRY
+            {
+                if (Copied) RtlCopyMemory(LdtInfo->LdtEntries, Snapshot, Copied);
+                LdtInfo->Length = LdtSize;
+            }
+            _SEH2_EXCEPT(EXCEPTION_EXECUTE_HANDLER)
+            {
+                Status = _SEH2_GetExceptionCode();
+            }
+            _SEH2_END;
+
+            if (Snapshot) ExFreePoolWithTag(Snapshot, TAG_LDT);
+            Length = FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries) + Copied;
+            break;
+        }
+#else
         case ProcessLdtInformation:
             DPRINT1("VDM/16-bit not implemented: %lu\n", ProcessInformationClass);
             Status = STATUS_NOT_IMPLEMENTED;
             break;
+#endif
 
         case ProcessWorkingSetWatch:
             DPRINT1("WS Watch not implemented: %lu\n", ProcessInformationClass);
@@ -2253,10 +2317,79 @@ NtSetInformationProcess(
             break;
 
 
+#if defined(_M_AMD64)
+        /* NTKRNL64: LDT support for 16-bit and DPMI code on amd64 */
+        case ProcessLdtInformation:
+        {
+            PPROCESS_LDT_INFORMATION LdtInfo;
+
+            /* Header plus at most a full 64 KB LDT */
+            if ((ProcessInformationLength < FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries)) ||
+                (ProcessInformationLength > FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries) + 0x10000))
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            /* Capture the caller's buffer */
+            LdtInfo = ExAllocatePoolWithTag(PagedPool, ProcessInformationLength, TAG_KERNEL);
+            if (!LdtInfo)
+            {
+                Status = STATUS_INSUFFICIENT_RESOURCES;
+                break;
+            }
+
+            _SEH2_TRY
+            {
+                RtlCopyMemory(LdtInfo, ProcessInformation, ProcessInformationLength);
+                Status = STATUS_SUCCESS;
+            }
+            _SEH2_EXCEPT(EXCEPTION_EXECUTE_HANDLER)
+            {
+                Status = _SEH2_GetExceptionCode();
+            }
+            _SEH2_END;
+
+            if (NT_SUCCESS(Status))
+                Status = PspSetLdtInformation(Process, LdtInfo, ProcessInformationLength);
+
+            ExFreePoolWithTag(LdtInfo, TAG_KERNEL);
+            break;
+        }
+
+        case ProcessLdtSize:
+        {
+            PROCESS_LDT_SIZE LdtSize;
+
+            if (ProcessInformationLength != sizeof(PROCESS_LDT_SIZE))
+            {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+
+            _SEH2_TRY
+            {
+                LdtSize = *(PPROCESS_LDT_SIZE)ProcessInformation;
+            }
+            _SEH2_EXCEPT(EXCEPTION_EXECUTE_HANDLER)
+            {
+                Status = _SEH2_GetExceptionCode();
+                _SEH2_YIELD(break);
+            }
+            _SEH2_END;
+
+            Status = PspSetLdtSize(Process, &LdtSize);
+            break;
+        }
+
+        /* We currently don't implement this */
+        case ProcessIoPortHandlers:
+#else
         /* We currently don't implement any of these */
         case ProcessLdtInformation:
         case ProcessLdtSize:
         case ProcessIoPortHandlers:
+#endif
              DPRINT1("VDM/16-bit Request not implemented: %lu\n", ProcessInformationClass);
              Status = STATUS_NOT_IMPLEMENTED;
              break;

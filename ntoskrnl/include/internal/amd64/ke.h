@@ -83,6 +83,10 @@ extern "C" {
 #define EFER_FFXSR  0x4000
 
 #define AMD64_TSS 9
+#define AMD64_LDT 2
+
+/* NTKRNL64: an LDT holds at most 8192 descriptors (64 KB) */
+#define KI_LDT_MAX_SIZE 0x10000
 
 #define APIC_EOI_REGISTER 0xFFFFFFFFFFFE00B0ULL
 
@@ -458,6 +462,30 @@ KiThreadStartup(PKSYSTEM_ROUTINE SystemRoutine,
                 BOOLEAN UserThread,
                 KTRAP_FRAME TrapFrame);
 #endif
+
+/*
+ * NTKRNL64: per-process Local Descriptor Table.
+ * EPROCESS::LdtInformation points to one of these (NULL = no LDT).
+ * Ps owns allocation and contents; Ke loads it into the per-CPU GDT
+ * slot KGDT64_R0_LDT on process switch.
+ */
+typedef struct _KI_LDT
+{
+    ULONG Size;     /* Size of Entries in bytes, multiple of sizeof(LDT_ENTRY) */
+    ULONG Reserved;
+    LDT_ENTRY Entries[ANYSIZE_ARRAY];
+} KI_LDT, *PKI_LDT;
+
+VOID
+NTAPI
+KiLoadProcessLdt(
+    _In_ PKPROCESS Process);
+
+VOID
+NTAPI
+KeSetProcessLdt(
+    _In_ PKPROCESS Process,
+    _In_opt_ PKI_LDT NewLdt);
 
 #endif /* __ASM__ */
 
