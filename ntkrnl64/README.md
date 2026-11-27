@@ -58,7 +58,20 @@ Decisions taken so far (change them here if needed):
 - **Test** `modules/rostests/apitests/ntdll/NtSetLdtEntries.c`: far-calls from
   64-bit code into a 16-bit LDT code segment and reads through an LDT data
   segment, across a context switch; checks validation and the info classes.
-  Passes 15/15 in QEMU.
+  Passes 16/16 in QEMU.
+
+- **SEH fix for GCC/amd64** (`sdk/lib/pseh/include/pseh/pseh2_64.h`,
+  `sdk/cmake/gcc.cmake`). PSEH records a try region as the address range
+  between two labels, and GCC defeated it three ways: user-memory accesses
+  sank past the end label (no memory clobber), block reordering placed parts
+  of try bodies after it, and the exception code lived in a register the
+  unwind discards. Kernel faults on bad user buffers then crashed the system
+  or returned `STATUS_SUCCESS`, and user-mode `__try` failed too. Fixed with
+  compiler barriers at the region edges, `-fno-reorder-blocks`, and a
+  volatile exception code. `UserModeException` failures went from 118 to 2;
+  `NtQueryInformationProcess` and `NtSetInformationProcess` now run to the
+  end instead of crashing the kernel. Regression test:
+  `modules/rostests/apitests/ntdll/SehUserBuffer.c` (8/8).
 
 ### Known gaps
 
@@ -67,15 +80,10 @@ Decisions taken so far (change them here if needed):
 - Returning to a 16-bit stack segment leaks bits 16–31 of the kernel RSP into
   ESP; the espfix-style stack is still to do.
 - `ThreadDescriptorTableEntry` (thread selector queries) is not implemented on amd64.
-- **Upstream amd64 SEH bug (blocks phase 2):** a kernel-mode fault on a bad
-  low user pointer inside `_SEH2_TRY` in `NtQueryInformationProcess` is not
-  caught and ends in a last-chance page fault. Unmodified upstream hits it in
-  `ntdll_apitest NtQueryInformationProcess` at `ProcessHandleCount`
-  (`query.c:557`); with the LDT classes implemented the same test hits it
-  earlier, at `ProcessLdtInformation`. The same run also shows writes to a
-  NULL buffer succeeding (13 failed status checks, identical with and without
-  the NTKRNL64 changes). Every NT 3.51 system-call thunk depends on this
-  probing, so it is the next thing to fix.
+- Remaining `ntdll_apitest` failures in `NtQueryInformationProcess` (4),
+  `NtSetInformationProcess` (5) and `UserModeException` (2) are upstream
+  gaps unrelated to NTKRNL64: unimplemented classes 14, 15, 25 and 32,
+  missing privilege checks, and two exception-code details.
 
 ## Building
 

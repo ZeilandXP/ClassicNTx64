@@ -11,6 +11,7 @@
 #
 # The ISO must be built with -DENABLE_ROSTESTS=1 for the test binaries.
 # Without KVM, QEMU runs in software emulation; the waits below assume that.
+# Set BOOT_WAIT (seconds, default 80) if the Live CD dialog appears later.
 
 set -euo pipefail
 
@@ -34,7 +35,7 @@ timeout 1800 qemu-system-x86_64 -m 1024 -machine pc \
 QEMU_PID=$!
 
 # Language page -> "Run ReactOS Live CD" -> Win+R -> command
-sleep 55
+sleep "${BOOT_WAIT:-80}"
 python3 "$HERE/qemu_monitor.py" --sock mon.sock --outdir . \
     "sendkey alt-n" "sleep 4" "sendkey alt-l" "sleep 30" \
     "sendkey meta_l-r" "sleep 3" "type $CMD" "sendkey ret" \
