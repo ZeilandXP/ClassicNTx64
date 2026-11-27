@@ -89,6 +89,7 @@ list(APPEND SOURCE
     NtSetInformationFile.c
     NtSetInformationProcess.c
     NtSetLdtEntries.c
+    SehUserBuffer.c
     NtSetInformationThread.c
     NtSetInformationToken.c
     NtSetValueKey.c

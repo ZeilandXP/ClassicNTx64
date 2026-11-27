@@ -64,6 +64,15 @@ __asm__(
     "\tret\n"
     "\t.seh_endproc");
 
+/*
+ * Compiler memory barrier at the edges of a try region. The region is
+ * recorded as the address range between two labels, which does not stop
+ * GCC from moving memory accesses across them: a store to a user buffer
+ * could be sunk past the end label (and duplicated into the asm goto
+ * successors), so a fault in it was outside every scope and went unhandled.
+ */
+#define _SEH3$_BARRIER() __asm__ __volatile__("" : : : "memory")
+
 #define STRINGIFY(a) #a
 #define EMIT_PRAGMA_(params) \
     _Pragma( STRINGIFY(params) )
@@ -79,7 +88,7 @@ __asm__(
         "\t__seh2$$begin_except__" #Line "=%l3\n" /* Called on except */            \
             : /* No output */                                                       \
             : /* No input */                                                        \
-            : /* No clobber */                                                      \
+            : "memory" /* Keep accesses from moving across the region bounds */     \
             : __seh2$$begin_try__,                                                  \
               __seh2$$end_try__,                                                    \
               __seh2$$filter__,                                                     \
@@ -104,19 +113,22 @@ __asm__(
      * to properly set the handler data when we're done.                            \
      */                                                                             \
 __seh2$$begin_try__:                                                                \
+    _SEH3$_BARRIER();                                                               \
     {                                                                               \
         __label__ __seh2$$leave_scope__;
 
 #define _SEH2_EXCEPT(...)                                                                       \
 __seh2$$leave_scope__: __MINGW_ATTRIB_UNUSED;                                                   \
     }                                                                                           \
+    _SEH3$_BARRIER();                                                                           \
 __seh2$$end_try__:(void)0;                                                                      \
     /* Call our home-made pragma */                                                             \
     _SEH3$_EMIT_DEFS_AND_PRAGMA(__seh$$except);                                                 \
     if (0)                                                                                      \
     {                                                                                           \
         __label__ __seh2$$leave_scope__;                                                        \
-        long __MINGW_ATTRIB_UNUSED __seh2$$exception_code__;                                    \
+        /* Volatile: the filter funclet sets it, and its registers do not survive the unwind */ \
+        volatile long __MINGW_ATTRIB_UNUSED __seh2$$exception_code__;                           \
         /* Add our handlers to the list */                                                      \
         if (0)                                                                                  \
         {                                                                                       \
@@ -159,6 +171,7 @@ __seh2$$end_try__:(void)0;                                                      
 #define _SEH2_FINALLY                                                                       \
 __seh2$$leave_scope__: __MINGW_ATTRIB_UNUSED;                                               \
     }                                                                                       \
+    _SEH3$_BARRIER();                                                                       \
 __seh2$$end_try__:                                                                          \
 __seh2$$begin_except__: __MINGW_ATTRIB_UNUSED;                                              \
     /* Call our home-made pragma */                                                         \

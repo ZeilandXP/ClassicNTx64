@@ -252,6 +252,11 @@ if(ARCH STREQUAL "i386")
 elseif(ARCH STREQUAL "amd64")
     if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
         add_compile_options(-mpreferred-stack-boundary=4)
+        # NTKRNL64: PSEH on GCC/amd64 (pseh2_64.h) records a try region as the
+        # address range between two labels. Block reordering can move part of
+        # a try body past the end label, so a fault there finds no handler.
+        # Keep basic blocks in source order.
+        add_compile_options(-fno-reorder-blocks -fno-reorder-blocks-and-partition)
     endif()
 endif()
 
