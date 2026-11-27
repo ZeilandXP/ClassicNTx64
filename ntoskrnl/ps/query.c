@@ -1379,7 +1379,7 @@ NtQueryInformationProcess(
             ULONG Start, Requested, Copied, LdtSize;
             PVOID Snapshot;
 
-            if (ProcessInformationLength < FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries))
+            if (ProcessInformationLength < sizeof(PROCESS_LDT_INFORMATION))
             {
                 Status = STATUS_INFO_LENGTH_MISMATCH;
                 break;
@@ -2324,7 +2324,7 @@ NtSetInformationProcess(
             PPROCESS_LDT_INFORMATION LdtInfo;
 
             /* Header plus at most a full 64 KB LDT */
-            if ((ProcessInformationLength < FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries)) ||
+            if ((ProcessInformationLength < sizeof(PROCESS_LDT_INFORMATION)) ||
                 (ProcessInformationLength > FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries) + 0x10000))
             {
                 Status = STATUS_INFO_LENGTH_MISMATCH;

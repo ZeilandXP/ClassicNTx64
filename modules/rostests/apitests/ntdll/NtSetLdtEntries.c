@@ -152,6 +152,14 @@ TestInformationClasses(LDT_ENTRY Code, LDT_ENTRY Data)
     ok(RtlEqualMemory(&Info.Entries[0], &Code, sizeof(Code)), "Code descriptor mismatch\n");
     ok(RtlEqualMemory(&Info.Entries[1], &Data, sizeof(Data)), "Data descriptor mismatch\n");
 
+    /* A buffer shorter than the header plus one entry is rejected up front */
+    Status = NtQueryInformationProcess(NtCurrentProcess(),
+                                       ProcessLdtInformation,
+                                       &Info,
+                                       sizeof(PROCESS_LDT_INFORMATION) - 1,
+                                       NULL);
+    ok_hex(Status, STATUS_INFO_LENGTH_MISMATCH);
+
     /* Misaligned starts are rejected */
     Info.Start = 4;
     Info.Length = sizeof(LDT_ENTRY);

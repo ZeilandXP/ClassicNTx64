@@ -227,7 +227,7 @@ PspSetLdtInformation(
     NTSTATUS Status;
     ULONG Start, Length;
 
-    if (InformationLength < FIELD_OFFSET(PROCESS_LDT_INFORMATION, LdtEntries))
+    if (InformationLength < sizeof(PROCESS_LDT_INFORMATION))
         return STATUS_INFO_LENGTH_MISMATCH;
 
     Start = LdtInfo->Start;
